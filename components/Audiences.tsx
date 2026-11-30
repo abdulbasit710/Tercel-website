@@ -3,7 +3,7 @@ import Link from 'next/link';
 const audiences = [
   { number: '01', title: 'Organisations', text: 'Build capability, strengthen leadership and connect learning to business priorities.', href: '/services/executive-education' },
   { number: '02', title: 'Institutions', text: 'Shape career pathways and stronger links between education, industry and opportunity.', href: '/services/youth-employability' },
-  { number: '03', title: 'Leaders', text: 'Find space for clearer decisions through focused coaching and strategic advisory.', href: '/services/coaching-advisory' },
+  { number: '03', title: 'Leaders', text: 'Find space for clearer decisions through focused coaching and strategic advisory.', href: '/coaching' },
 ];
 
 export function Audiences() {

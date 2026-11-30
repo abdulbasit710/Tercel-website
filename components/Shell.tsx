@@ -5,11 +5,16 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { services, serviceHref } from '@/lib/content';
+import { hrTopics, hrTopicHref } from '@/lib/hr-content';
+
+const mainServices = services.filter(service => service.slug !== 'hr-consultation' && service.slug !== 'coaching-advisory');
 
 const links = [
   ['Home', '/'],
   ['About', '/about'],
   ['Services', '/services'],
+  ['HR Consultation', '/services/hr-consultation'],
+  ['Coaching', '/coaching'],
   ['Book', '/book'],
   ['Contact', '/contact'],
 ];
@@ -30,10 +35,13 @@ export function Header() {
   const path = usePathname();
   const [menu, setMenu] = useState(false);
   const [drop, setDrop] = useState(false);
+  const [hrDrop, setHrDrop] = useState(false);
   const [compact, setCompact] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const servicesButton = useRef<HTMLButtonElement>(null);
+  const hrButton = useRef<HTMLButtonElement>(null);
   const dropdown = useRef<HTMLDivElement>(null);
+  const hrDropdown = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -44,13 +52,14 @@ export function Header() {
   }, []);
 
   useEffect(() => {
-    if (!drop) return;
+    if (!drop && !hrDrop) return;
     const onOutsideClick = (event: PointerEvent) => {
       if (!dropdown.current?.contains(event.target as Node)) setDrop(false);
+      if (!hrDropdown.current?.contains(event.target as Node)) setHrDrop(false);
     };
     document.addEventListener('pointerdown', onOutsideClick);
     return () => document.removeEventListener('pointerdown', onOutsideClick);
-  }, [drop]);
+  }, [drop, hrDrop]);
 
   useEffect(() => {
     if (!menu) return;
@@ -89,7 +98,7 @@ export function Header() {
           <div
             className="nav-dropdown"
             ref={dropdown}
-            onMouseEnter={() => setDrop(true)}
+            onMouseEnter={() => { setHrDrop(false); setDrop(true); }}
             onMouseLeave={() => { if (!dropdown.current?.contains(document.activeElement)) setDrop(false); }}
             onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDrop(false); }}
             onKeyDown={event => {
@@ -99,13 +108,14 @@ export function Header() {
             <button
               ref={servicesButton}
               type="button"
-              className={`services-trigger ${path.startsWith('/services') ? 'active' : ''} ${drop ? 'is-open' : ''}`}
+              className={`services-trigger ${path.startsWith('/services') && !path.startsWith('/services/hr-consultation') ? 'active' : ''} ${drop ? 'is-open' : ''}`}
               aria-expanded={drop}
               aria-controls="services-menu"
-              onClick={() => setDrop(!drop)}
+              onClick={() => { setHrDrop(false); setDrop(!drop); }}
               onKeyDown={event => {
                 if (event.key === 'ArrowDown') {
                   event.preventDefault();
+                  setHrDrop(false);
                   setDrop(true);
                   requestAnimationFrame(() => dropdown.current?.querySelector<HTMLElement>('.dropdown-panel a')?.focus());
                 }
@@ -115,7 +125,7 @@ export function Header() {
               <span className="dropdown-kicker">Explore our expertise</span>
               <Link href="/services" className="dropdown-all" onClick={() => setDrop(false)}>All services <span aria-hidden="true">↗</span></Link>
               <div className="dropdown-divider" />
-              {services.map(service => <Link
+              {mainServices.map(service => <Link
                 key={service.slug}
                 href={serviceHref(service.slug)}
                 className={path === serviceHref(service.slug) ? 'current' : ''}
@@ -124,6 +134,46 @@ export function Header() {
               ><span>{service.tab}</span><span className="dropdown-link-arrow" aria-hidden="true">↗</span></Link>)}
             </div>
           </div>
+          <div
+            className="nav-dropdown hr-nav-dropdown"
+            ref={hrDropdown}
+            onMouseEnter={() => { setDrop(false); setHrDrop(true); }}
+            onMouseLeave={() => { if (!hrDropdown.current?.contains(document.activeElement)) setHrDrop(false); }}
+            onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHrDrop(false); }}
+            onKeyDown={event => {
+              if (event.key === 'Escape') { setHrDrop(false); hrButton.current?.focus(); }
+            }}
+          >
+            <button
+              ref={hrButton}
+              type="button"
+              className={`services-trigger ${path.startsWith('/services/hr-consultation') ? 'active' : ''} ${hrDrop ? 'is-open' : ''}`}
+              aria-expanded={hrDrop}
+              aria-controls="hr-menu"
+              onClick={() => { setDrop(false); setHrDrop(!hrDrop); }}
+              onKeyDown={event => {
+                if (event.key === 'ArrowDown') {
+                  event.preventDefault();
+                  setDrop(false);
+                  setHrDrop(true);
+                  requestAnimationFrame(() => hrDropdown.current?.querySelector<HTMLElement>('.dropdown-panel a')?.focus());
+                }
+              }}
+            >HR Consultation <Chevron /></button>
+            <div className="dropdown-panel hr-dropdown-panel" id="hr-menu" hidden={!hrDrop}>
+              <span className="dropdown-kicker">HR Consultation</span>
+              <Link href="/services/hr-consultation" className={`dropdown-all ${path === '/services/hr-consultation' ? 'current' : ''}`} onClick={() => setHrDrop(false)}>Overview <span aria-hidden="true">↗</span></Link>
+              <div className="dropdown-divider" />
+              {hrTopics.map(topic => <Link
+                key={topic.slug}
+                href={hrTopicHref(topic.slug)}
+                className={path === hrTopicHref(topic.slug) ? 'current' : ''}
+                aria-current={path === hrTopicHref(topic.slug) ? 'page' : undefined}
+                onClick={() => setHrDrop(false)}
+              ><span>{topic.title}</span><span className="dropdown-link-arrow" aria-hidden="true">↗</span></Link>)}
+            </div>
+          </div>
+          <Link className={path === '/coaching' ? 'active' : ''} href="/coaching">Coaching</Link>
           <Link className={path === '/book' ? 'active' : ''} href="/book">Book</Link>
           <Link className={path === '/contact' ? 'active' : ''} href="/contact">Contact</Link>
         </nav>
@@ -133,8 +183,15 @@ export function Header() {
     </header>
     {menu && <div className="mobile-overlay" ref={panel} onClick={event => { if ((event.target as HTMLElement).closest('a')) setMenu(false); }}>
       <nav aria-label="Mobile navigation">
-        {links.map(([label, href]) => <Link key={href} href={href}>{label}<span aria-hidden="true">↗</span></Link>)}
-        <div className="mobile-services">{services.map(service => <Link href={serviceHref(service.slug)} key={service.slug}>{service.tab}</Link>)}</div>
+        <Link href="/">Home<span aria-hidden="true">↗</span></Link>
+        <Link href="/about">About<span aria-hidden="true">↗</span></Link>
+        <Link href="/services">Services<span aria-hidden="true">↗</span></Link>
+        <div className="mobile-services" aria-label="Services">{mainServices.map(service => <Link href={serviceHref(service.slug)} key={service.slug}>{service.tab}</Link>)}</div>
+        <Link href="/services/hr-consultation">HR Consultation<span aria-hidden="true">↗</span></Link>
+        <div className="mobile-services mobile-hr-services" aria-label="HR Consultation services">{hrTopics.map(topic => <Link href={hrTopicHref(topic.slug)} key={topic.slug}>{topic.title}</Link>)}</div>
+        <Link href="/coaching">Coaching<span aria-hidden="true">↗</span></Link>
+        <Link href="/book">Book<span aria-hidden="true">↗</span></Link>
+        <Link href="/contact">Contact<span aria-hidden="true">↗</span></Link>
         <Link className="btn gold" href="/contact">Book a consultation ↗</Link>
       </nav>
     </div>}
