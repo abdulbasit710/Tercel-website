@@ -11,7 +11,7 @@ declare global {
   }
 }
 
-export function CalendlyBookingButton({className='btn gold',children='Book an introductory conversation ↗'}:{className?:string,children?:React.ReactNode}){
+export function CalendlyBookingButton({className='btn gold',children='Book an Introductory Conversation ↗'}:{className?:string,children?:React.ReactNode}){
   const [ready,setReady]=useState(false);
 
   useEffect(()=>{

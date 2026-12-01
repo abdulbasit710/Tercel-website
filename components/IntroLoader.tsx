@@ -56,7 +56,7 @@ export function IntroLoader() {
   }, []);
 
   return <div ref={overlay} className="intro-loader" role="status" aria-label="Opening Tercel website">
-    <button type="button" className="intro-skip" onClick={() => finishRef.current()}>Skip intro <span aria-hidden="true">↗</span></button>
+    <button type="button" className="intro-skip" onClick={() => finishRef.current()}>Skip Intro <span aria-hidden="true">↗</span></button>
     <div className="intro-inner">
       <div className="intro-eyebrow">Dubai · Human capital advisory</div>
       <Image className="intro-logo" src="/images/tercel-logo-dark.png" alt="TERCEL Business Consultancy F.Z.C." width={1620} height={571} priority />

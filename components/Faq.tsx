@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 const items = [
   ['Which service is right for our organisation?', 'We begin with your priorities, context and goals, then recommend a focused starting point or a combination of services.'],
-  ['Do you work with institutions and government entities?', 'Yes. Tercel works across organisational, education and public sector contexts, with each engagement shaped around its mandate and people.'],
+  ['Do you work with institutions and government entities?', 'Yes. TERCEL works across organisational, education and public sector contexts, with each engagement shaped around its mandate and people.'],
   ['Can programmes be tailored to our needs?', 'Yes. The scope, format and evaluation approach are designed around your people, operating context and desired outcomes.'],
   ['How does HR Consultation work?', 'TERCEL draws on the specialist capabilities of its core team for employee engagement, performance systems, process improvement and HR policy. Dr. Vidya provides strategic direction and oversight.'],
   ['How do you measure whether learning makes a difference?', 'We agree on useful outcomes at the start, then shape evaluation around learning transfer, workplace application and the goals of the engagement.'],

@@ -123,7 +123,7 @@ export function Header() {
             >Services <Chevron /></button>
             <div className="dropdown-panel" id="services-menu" hidden={!drop}>
               <span className="dropdown-kicker">Explore our expertise</span>
-              <Link href="/services" className="dropdown-all" onClick={() => setDrop(false)}>All services <span aria-hidden="true">↗</span></Link>
+              <Link href="/services" className="dropdown-all" onClick={() => setDrop(false)}>All Services <span aria-hidden="true">↗</span></Link>
               <div className="dropdown-divider" />
               {mainServices.map(service => <Link
                 key={service.slug}
@@ -177,7 +177,7 @@ export function Header() {
           <Link className={path === '/book' ? 'active' : ''} href="/book">Book</Link>
           <Link className={path === '/contact' ? 'active' : ''} href="/contact">Contact</Link>
         </nav>
-        <Link href="/contact" className="btn gold header-cta">Book a consultation <span aria-hidden="true">↗</span></Link>
+        <Link href="/contact" className="btn gold header-cta">Book a Consultation <span aria-hidden="true">↗</span></Link>
         <button className="menu-toggle" ref={menuButton} type="button" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}><span /><span /></button>
       </div>
     </header>
@@ -192,7 +192,7 @@ export function Header() {
         <Link href="/coaching">Coaching<span aria-hidden="true">↗</span></Link>
         <Link href="/book">Book<span aria-hidden="true">↗</span></Link>
         <Link href="/contact">Contact<span aria-hidden="true">↗</span></Link>
-        <Link className="btn gold" href="/contact">Book a consultation ↗</Link>
+        <Link className="btn gold" href="/contact">Book a Consultation ↗</Link>
       </nav>
     </div>}
   </>;
