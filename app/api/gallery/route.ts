@@ -1,4 +1,4 @@
-import { galleryPasswordMatches, galleryStorageReady, listGalleryPhotos, saveGalleryPhoto } from '@/lib/gallery';
+import { galleryPasswordConfigured, galleryPasswordMatches, galleryStorageReady, listGalleryPhotos, saveGalleryPhoto } from '@/lib/gallery';
 
 export const runtime = 'nodejs';
 
@@ -7,6 +7,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!galleryPasswordConfigured()) return Response.json({ error: 'The gallery password is not configured on this deployment.' }, { status: 503 });
   if (!galleryPasswordMatches(request.headers.get('x-gallery-password'))) {
     return Response.json({ error: 'Incorrect gallery password.' }, { status: 401 });
   }

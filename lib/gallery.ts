@@ -23,6 +23,8 @@ export function galleryPasswordMatches(value: string | null) {
   return actualHash.length === expectedHash.length && timingSafeEqual(actualHash, expectedHash);
 }
 
+export const galleryPasswordConfigured = () => Boolean(process.env.GALLERY_ADMIN_PASSWORD);
+
 async function listLocalGalleryPhotos(): Promise<GalleryPhoto[]> {
   try {
     const names = (await readdir(/*turbopackIgnore: true*/ directory)).filter(name => /^[0-9a-f-]{36}\.json$/.test(name));
