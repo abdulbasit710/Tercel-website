@@ -12,9 +12,8 @@ async function responseBody(response: Response) {
   return body;
 }
 
-function ManagedPhoto({ photo, password, onUpdate, onDelete }: {
+function ManagedPhoto({ photo, onUpdate, onDelete }: {
   photo: GalleryPhoto;
-  password: string;
   onUpdate: (photo: GalleryPhoto) => void;
   onDelete: (id: string) => void;
 }) {
@@ -30,7 +29,6 @@ function ManagedPhoto({ photo, password, onUpdate, onDelete }: {
     try {
       const result = await responseBody(await fetch(`/api/gallery/${photo.id}`, {
         method: 'PATCH',
-        headers: { 'x-gallery-password': password },
         body: new FormData(form),
       }));
       onUpdate(result.photo as GalleryPhoto);
@@ -51,7 +49,6 @@ function ManagedPhoto({ photo, password, onUpdate, onDelete }: {
     try {
       await responseBody(await fetch(`/api/gallery/${photo.id}`, {
         method: 'DELETE',
-        headers: { 'x-gallery-password': password },
       }));
       onDelete(photo.id);
     } catch (error) {
@@ -86,6 +83,7 @@ export function GalleryManager() {
       }));
       setPhotos(result.photos as GalleryPhoto[]);
       setAuthenticated(true);
+      setPassword('');
       setMessage('');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not sign in.');
@@ -102,7 +100,6 @@ export function GalleryManager() {
     try {
       const result = await responseBody(await fetch('/api/gallery', {
         method: 'POST',
-        headers: { 'x-gallery-password': password },
         body: new FormData(form),
       }));
       setPhotos(current => [result.photo as GalleryPhoto, ...current]);
@@ -117,10 +114,10 @@ export function GalleryManager() {
 
   return <section className="inner-section light-section"><div className="container">
     {!authenticated ? <div className="uploader-login"><div className="eyebrow">Private uploader</div><h2 className="section-title">Enter your<br/><em>gallery password.</em></h2><form onSubmit={signIn}><div className="field"><label htmlFor="uploader-password">Password</label><input id="uploader-password" type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="current-password" required/></div><button className="btn gold" type="submit" disabled={busy}>{busy ? 'Checking…' : 'Open Uploader ↗'}</button>{message && <p className="form-note" role="status">{message}</p>}</form></div> : <>
-      <div className="uploader-heading"><div><div className="eyebrow">Gallery uploader</div><h2 className="section-title">Manage your<br/><em>photographs.</em></h2></div><div className="uploader-heading-actions"><Link href="/gallery" className="btn outline dark-outline">View Gallery ↗</Link><button type="button" className="gallery-signout" onClick={() => { setAuthenticated(false); setPassword(''); setPhotos([]); setMessage(''); }}>Sign out</button></div></div>
+      <div className="uploader-heading"><div><div className="eyebrow">Gallery uploader</div><h2 className="section-title">Manage your<br/><em>photographs.</em></h2></div><div className="uploader-heading-actions"><Link href="/gallery" className="btn outline dark-outline">View Gallery ↗</Link><button type="button" className="gallery-signout" onClick={() => { void fetch('/api/gallery/admin', { method: 'DELETE' }); setAuthenticated(false); setPassword(''); setPhotos([]); setMessage(''); }}>Sign out</button></div></div>
       <form className="uploader-add" onSubmit={add}><h3>Add a photograph</h3><p>Select a JPG, PNG or WebP image up to 4 MB. Your photo will show in the public Gallery after saving.</p><div className="uploader-add-fields"><div className="field"><label htmlFor="new-gallery-image">Photograph *</label><input id="new-gallery-image" name="image" type="file" accept="image/jpeg,image/png,image/webp" required/></div><div className="field"><label htmlFor="new-gallery-caption">Caption</label><input id="new-gallery-caption" name="caption" maxLength={120} placeholder="e.g. Leadership workshop in Dubai"/></div></div><button className="btn gold" type="submit" disabled={busy}>{busy ? 'Uploading…' : 'Add to Gallery ↗'}</button>{message && <p className="form-note" role="status">{message}</p>}</form>
       <div className="uploader-list-heading"><h3>Saved photographs</h3><span>{photos.length} {photos.length === 1 ? 'photo' : 'photos'}</span></div>
-      {photos.length ? <div className="gallery-manage-grid">{photos.map(photo => <ManagedPhoto key={photo.id} photo={photo} password={password} onUpdate={updated => setPhotos(current => current.map(item => item.id === updated.id ? updated : item))} onDelete={id => setPhotos(current => current.filter(item => item.id !== id))}/>)}</div> : <p className="uploader-empty">No photographs yet. Add your first one above.</p>}
+      {photos.length ? <div className="gallery-manage-grid">{photos.map(photo => <ManagedPhoto key={photo.id} photo={photo} onUpdate={updated => setPhotos(current => current.map(item => item.id === updated.id ? updated : item))} onDelete={id => setPhotos(current => current.filter(item => item.id !== id))}/>)}</div> : <p className="uploader-empty">No photographs yet. Add your first one above.</p>}
     </>}
   </div></section>;
 }

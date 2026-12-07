@@ -1,4 +1,4 @@
-import { galleryPasswordConfigured, galleryPasswordMatches, galleryStorageReady, listGalleryPhotos, saveGalleryPhoto } from '@/lib/gallery';
+import { galleryAuthorized, galleryPasswordConfigured, galleryStorageReady, listGalleryPhotos, saveGalleryPhoto } from '@/lib/gallery';
 
 export const runtime = 'nodejs';
 
@@ -8,8 +8,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   if (!galleryPasswordConfigured()) return Response.json({ error: 'The gallery password is not configured on this deployment.' }, { status: 503 });
-  if (!galleryPasswordMatches(request.headers.get('x-gallery-password'))) {
-    return Response.json({ error: 'Incorrect gallery password.' }, { status: 401 });
+  if (!galleryAuthorized(request)) {
+    return Response.json({ error: 'Gallery session expired. Sign in again.' }, { status: 401 });
   }
   if (!galleryStorageReady()) return Response.json({ error: 'Gallery storage is not configured on Vercel.' }, { status: 503 });
   if (Number(request.headers.get('content-length')) > 4.2 * 1024 * 1024) {

@@ -1,5 +1,5 @@
 import 'server-only';
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { del, list, put } from '@vercel/blob';
@@ -24,6 +24,39 @@ export function galleryPasswordMatches(value: string | null) {
 }
 
 export const galleryPasswordConfigured = () => Boolean(process.env.GALLERY_ADMIN_PASSWORD);
+
+const sessionCookie = 'gallery_session';
+const sessionLifetimeSeconds = 12 * 60 * 60;
+
+function sessionSignature(expiresAt: number) {
+  return createHmac('sha256', process.env.GALLERY_ADMIN_PASSWORD || '')
+    .update(`gallery-session:${expiresAt}`)
+    .digest('hex');
+}
+
+export function gallerySessionCookie() {
+  const expiresAt = Math.floor(Date.now() / 1000) + sessionLifetimeSeconds;
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  return `${sessionCookie}=${expiresAt}.${sessionSignature(expiresAt)}; HttpOnly; SameSite=Strict; Path=/api/gallery; Max-Age=${sessionLifetimeSeconds}${secure}`;
+}
+
+export function clearGallerySessionCookie() {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  return `${sessionCookie}=; HttpOnly; SameSite=Strict; Path=/api/gallery; Max-Age=0${secure}`;
+}
+
+export function galleryAuthorized(request: Request) {
+  if (galleryPasswordMatches(request.headers.get('x-gallery-password'))) return true;
+  const cookie = request.headers.get('cookie')?.split(';').map(part => part.trim())
+    .find(part => part.startsWith(`${sessionCookie}=`))?.slice(sessionCookie.length + 1);
+  const match = cookie?.match(/^(\d{10})\.([a-f0-9]{64})$/);
+  if (!match || !galleryPasswordConfigured()) return false;
+  const expiresAt = Number(match[1]);
+  if (expiresAt <= Math.floor(Date.now() / 1000)) return false;
+  const actual = Buffer.from(match[2], 'hex');
+  const expected = Buffer.from(sessionSignature(expiresAt), 'hex');
+  return timingSafeEqual(actual, expected);
+}
 
 async function listLocalGalleryPhotos(): Promise<GalleryPhoto[]> {
   try {

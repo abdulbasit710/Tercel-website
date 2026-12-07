@@ -1,4 +1,4 @@
-import { galleryPasswordConfigured, galleryPasswordMatches, galleryStorageReady, listGalleryPhotos } from '@/lib/gallery';
+import { clearGallerySessionCookie, galleryPasswordConfigured, galleryPasswordMatches, gallerySessionCookie, galleryStorageReady, listGalleryPhotos } from '@/lib/gallery';
 
 export const runtime = 'nodejs';
 
@@ -8,5 +8,9 @@ export async function GET(request: Request) {
     return Response.json({ error: 'Incorrect gallery password.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   }
   if (!galleryStorageReady()) return Response.json({ error: 'Gallery storage is not configured on Vercel.' }, { status: 503 });
-  return Response.json({ photos: await listGalleryPhotos() }, { headers: { 'Cache-Control': 'no-store' } });
+  return Response.json({ photos: await listGalleryPhotos() }, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': gallerySessionCookie() } });
+}
+
+export async function DELETE() {
+  return new Response(null, { status: 204, headers: { 'Set-Cookie': clearGallerySessionCookie() } });
 }
