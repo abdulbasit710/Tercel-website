@@ -15,7 +15,8 @@ const links = [
   ['Services', '/services'],
   ['HR Consultation', '/services/hr-consultation'],
   ['Coaching', '/coaching'],
-  ['Book', '/book'],
+  ["Founder’s Story", '/book'],
+  ['Gallery', '/gallery'],
   ['Contact', '/contact'],
 ];
 
@@ -174,7 +175,8 @@ export function Header() {
             </div>
           </div>
           <Link className={path === '/coaching' ? 'active' : ''} href="/coaching">Coaching</Link>
-          <Link className={path === '/book' ? 'active' : ''} href="/book">Book</Link>
+          <Link className={path === '/book' ? 'active' : ''} href="/book">Founder&apos;s Story</Link>
+          <Link className={path === '/gallery' ? 'active' : ''} href="/gallery">Gallery</Link>
           <Link className={path === '/contact' ? 'active' : ''} href="/contact">Contact</Link>
         </nav>
         <Link href="/contact" className="btn gold header-cta">Book a Consultation <span aria-hidden="true">↗</span></Link>
@@ -190,7 +192,8 @@ export function Header() {
         <Link href="/services/hr-consultation">HR Consultation<span aria-hidden="true">↗</span></Link>
         <div className="mobile-services mobile-hr-services" aria-label="HR Consultation services">{hrTopics.map(topic => <Link href={hrTopicHref(topic.slug)} key={topic.slug}>{topic.title}</Link>)}</div>
         <Link href="/coaching">Coaching<span aria-hidden="true">↗</span></Link>
-        <Link href="/book">Book<span aria-hidden="true">↗</span></Link>
+        <Link href="/book">Founder&apos;s Story<span aria-hidden="true">↗</span></Link>
+        <Link href="/gallery">Gallery<span aria-hidden="true">↗</span></Link>
         <Link href="/contact">Contact<span aria-hidden="true">↗</span></Link>
         <Link className="btn gold" href="/contact">Book a Consultation ↗</Link>
       </nav>
