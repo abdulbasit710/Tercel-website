@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   if (!galleryPasswordMatches(request.headers.get('x-gallery-password'))) {
     return Response.json({ error: 'Incorrect gallery password.' }, { status: 401 });
   }
-  if (!galleryStorageReady()) return Response.json({ error: 'Gallery storage is not configured on Vercel.' }, { status: 503 });
+  if (!galleryStorageReady()) return Response.json({ error: 'Firebase gallery storage is not configured on this deployment.' }, { status: 503 });
   if (Number(request.headers.get('content-length')) > 4.2 * 1024 * 1024) {
     return Response.json({ error: 'Choose an image under 4 MB.' }, { status: 413 });
   }
