@@ -7,6 +7,6 @@ export async function GET(request: Request) {
   if (!galleryPasswordMatches(request.headers.get('x-gallery-password'))) {
     return Response.json({ error: 'Incorrect gallery password.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   }
-  if (!galleryStorageReady()) return Response.json({ error: 'Firebase gallery storage is not configured on this deployment.' }, { status: 503 });
+  if (!galleryStorageReady()) return Response.json({ error: 'Gallery storage is not configured on Vercel.' }, { status: 503 });
   return Response.json({ photos: await listGalleryPhotos() }, { headers: { 'Cache-Control': 'no-store' } });
 }

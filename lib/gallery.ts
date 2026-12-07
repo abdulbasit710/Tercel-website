@@ -2,9 +2,7 @@ import 'server-only';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
-import { getStorage } from 'firebase-admin/storage';
+import { del, list, put } from '@vercel/blob';
 
 export type GalleryPhoto = {
   id: string;
@@ -131,16 +129,6 @@ async function deleteLocalGalleryPhoto(id: string): Promise<boolean> {
 
 export async function readGalleryImage(name: string) {
   if (!/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(name)) return null;
-  if (firebaseEnabled()) {
-    try {
-      const [buffer] = await firebaseServices().bucket.file(`gallery/images/${name}`).download();
-      const type = imageType(buffer);
-      return type && name.endsWith(`.${type.extension}`) ? { buffer, mime: type.mime } : null;
-    } catch (error) {
-      if (Number((error as { code?: number }).code) === 404) return null;
-      throw error;
-    }
-  }
   try {
     const buffer = await readFile(path.join(/*turbopackIgnore: true*/ directory, name));
     const type = imageType(buffer);
@@ -152,87 +140,94 @@ export async function readGalleryImage(name: string) {
   }
 }
 
-const firebaseEnabled = () => Boolean(process.env.FIREBASE_SERVICE_ACCOUNT_JSON && process.env.FIREBASE_STORAGE_BUCKET);
-export const galleryStorageReady = () => firebaseEnabled() || !process.env.VERCEL;
+const blobPrefix = 'tercel-gallery';
+const blobEnabled = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+export const galleryStorageReady = () => blobEnabled() || !process.env.VERCEL;
 
-function firebaseServices() {
-  const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  const bucketName = process.env.FIREBASE_STORAGE_BUCKET;
-  if (!serviceAccountJson || !bucketName) throw new Error('Firebase gallery storage is not configured.');
-  const app = getApps().find(item => item.name === 'tercel-gallery') || initializeApp({
-    credential: cert(JSON.parse(serviceAccountJson)),
-    storageBucket: bucketName,
-  }, 'tercel-gallery');
-  return { db: getFirestore(app), bucket: getStorage(app).bucket(bucketName) };
+type BlobRecord = { photo: GalleryPhoto; metadataUrl: string; updatedAt: string };
+
+async function blobRecords(): Promise<BlobRecord[]> {
+  const records: BlobRecord[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await list({ prefix: `${blobPrefix}/meta/`, cursor, limit: 1000 });
+    const entries = await Promise.all(page.blobs.filter(blob => blob.pathname.endsWith('.json')).map(async blob => {
+      try {
+        const response = await fetch(blob.url, { cache: 'no-store' });
+        if (!response.ok) return null;
+        const photo = await response.json() as GalleryPhoto;
+        if (!/^[0-9a-f-]{36}$/.test(photo.id)) return null;
+        return { photo, metadataUrl: blob.url, updatedAt: blob.uploadedAt.toISOString() };
+      } catch { return null; }
+    }));
+    records.push(...entries.filter((entry): entry is BlobRecord => entry !== null));
+    cursor = page.hasMore ? page.cursor : undefined;
+  } while (cursor);
+  return records;
 }
 
-function storageName(photo: GalleryPhoto) {
-  const name = imageName(photo);
-  return name ? `gallery/images/${name}` : null;
+async function currentBlobRecords() {
+  const byId = new Map<string, BlobRecord>();
+  for (const record of await blobRecords()) {
+    const current = byId.get(record.photo.id);
+    if (!current || current.updatedAt < record.updatedAt) byId.set(record.photo.id, record);
+  }
+  return [...byId.values()];
 }
 
-async function saveFirebaseImage(file: File) {
-  const { buffer, type } = await validatedImage(file);
-  const name = `${randomUUID()}.${type.extension}`;
-  await firebaseServices().bucket.file(`gallery/images/${name}`).save(buffer, {
-    resumable: false,
-    contentType: type.mime,
-    metadata: { cacheControl: 'public, max-age=31536000, immutable' },
+async function putBlobMetadata(photo: GalleryPhoto) {
+  return put(`${blobPrefix}/meta/${photo.id}-${randomUUID()}.json`, JSON.stringify(photo), {
+    access: 'public', contentType: 'application/json', cacheControlMaxAge: 60,
   });
-  return name;
+}
+
+async function putBlobImage(file: File) {
+  const { buffer, type } = await validatedImage(file);
+  return put(`${blobPrefix}/images/${randomUUID()}.${type.extension}`, new Blob([new Uint8Array(buffer)], { type: type.mime }), {
+    access: 'public', contentType: type.mime,
+  });
 }
 
 export async function listGalleryPhotos(): Promise<GalleryPhoto[]> {
   if (!galleryStorageReady()) return [];
-  if (!firebaseEnabled()) return listLocalGalleryPhotos();
-  const snapshot = await firebaseServices().db.collection('galleryPhotos').orderBy('uploadedAt', 'desc').get();
-  return snapshot.docs.map(doc => doc.data() as GalleryPhoto);
+  if (!blobEnabled()) return listLocalGalleryPhotos();
+  return (await currentBlobRecords()).map(record => record.photo)
+    .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
 }
 
 export async function saveGalleryPhoto(file: File, caption: string): Promise<GalleryPhoto> {
-  if (!galleryStorageReady()) throw new Error('Firebase gallery storage is not configured.');
-  if (!firebaseEnabled()) return saveLocalGalleryPhoto(file, caption);
-  const name = await saveFirebaseImage(file);
+  if (!galleryStorageReady()) throw new Error('Gallery storage is not configured on Vercel.');
+  if (!blobEnabled()) return saveLocalGalleryPhoto(file, caption);
+  const image = await putBlobImage(file);
   const cleanCaption = caption.trim().slice(0, 120) || file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 120);
-  const photo: GalleryPhoto = {
-    id: randomUUID(), src: `/api/gallery/image/${name}`, alt: cleanCaption || 'Gallery photograph',
-    caption: cleanCaption, uploadedAt: new Date().toISOString(),
-  };
-  try { await firebaseServices().db.collection('galleryPhotos').doc(photo.id).create(photo); }
-  catch (error) { await firebaseServices().bucket.file(`gallery/images/${name}`).delete({ ignoreNotFound: true }).catch(() => {}); throw error; }
+  const photo: GalleryPhoto = { id: randomUUID(), src: image.url, alt: cleanCaption || 'Gallery photograph', caption: cleanCaption, uploadedAt: new Date().toISOString() };
+  try { await putBlobMetadata(photo); }
+  catch (error) { await del(image.url).catch(() => {}); throw error; }
   return photo;
 }
 
 export async function updateGalleryPhoto(id: string, caption: string, file: File | null): Promise<GalleryPhoto | null> {
-  if (!galleryStorageReady()) throw new Error('Firebase gallery storage is not configured.');
-  if (!firebaseEnabled()) return updateLocalGalleryPhoto(id, caption, file);
-  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
-  const { db, bucket } = firebaseServices();
-  const ref = db.collection('galleryPhotos').doc(id);
-  const snapshot = await ref.get();
-  if (!snapshot.exists) return null;
-  const current = snapshot.data() as GalleryPhoto;
+  if (!galleryStorageReady()) throw new Error('Gallery storage is not configured on Vercel.');
+  if (!blobEnabled()) return updateLocalGalleryPhoto(id, caption, file);
+  const record = (await currentBlobRecords()).find(item => item.photo.id === id);
+  if (!record) return null;
   const cleanCaption = caption.trim().slice(0, 120);
   if (!cleanCaption) throw new Error('Enter a caption.');
-  const nextName = file ? await saveFirebaseImage(file) : null;
-  const updated: GalleryPhoto = { ...current, caption: cleanCaption, alt: cleanCaption, src: nextName ? `/api/gallery/image/${nextName}` : current.src };
-  try { await ref.set(updated); }
-  catch (error) { if (nextName) await bucket.file(`gallery/images/${nextName}`).delete({ ignoreNotFound: true }).catch(() => {}); throw error; }
-  const oldName = storageName(current);
-  if (nextName && oldName) await bucket.file(oldName).delete({ ignoreNotFound: true }).catch(() => {});
-  return updated;
+  const image = file ? await putBlobImage(file) : null;
+  const photo: GalleryPhoto = { ...record.photo, caption: cleanCaption, alt: cleanCaption, src: image?.url || record.photo.src };
+  try { await putBlobMetadata(photo); }
+  catch (error) { if (image) await del(image.url).catch(() => {}); throw error; }
+  await del(record.metadataUrl).catch(() => {});
+  if (image) await del(record.photo.src).catch(() => {});
+  return photo;
 }
 
 export async function deleteGalleryPhoto(id: string): Promise<boolean> {
-  if (!galleryStorageReady()) throw new Error('Firebase gallery storage is not configured.');
-  if (!firebaseEnabled()) return deleteLocalGalleryPhoto(id);
-  if (!/^[0-9a-f-]{36}$/.test(id)) return false;
-  const { db, bucket } = firebaseServices();
-  const ref = db.collection('galleryPhotos').doc(id);
-  const snapshot = await ref.get();
-  if (!snapshot.exists) return false;
-  const name = storageName(snapshot.data() as GalleryPhoto);
-  await ref.delete();
-  if (name) await bucket.file(name).delete({ ignoreNotFound: true }).catch(() => {});
+  if (!galleryStorageReady()) throw new Error('Gallery storage is not configured on Vercel.');
+  if (!blobEnabled()) return deleteLocalGalleryPhoto(id);
+  const records = (await blobRecords()).filter(record => record.photo.id === id);
+  if (!records.length) return false;
+  await del(records.map(record => record.metadataUrl));
+  await del([...new Set(records.map(record => record.photo.src))]).catch(() => {});
   return true;
 }
