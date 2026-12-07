@@ -67,6 +67,7 @@ function ManagedPhoto({ photo, onUpdate, onDelete }: {
 
 export function GalleryManager() {
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [busy, setBusy] = useState(false);
@@ -78,7 +79,7 @@ export function GalleryManager() {
     setMessage('Checking password…');
     try {
       const result = await responseBody(await fetch('/api/gallery/admin', {
-        headers: { 'x-gallery-password': password },
+        headers: { 'x-gallery-password': password.trim() },
         cache: 'no-store',
       }));
       setPhotos(result.photos as GalleryPhoto[]);
@@ -113,7 +114,7 @@ export function GalleryManager() {
   }
 
   return <section className="inner-section light-section"><div className="container">
-    {!authenticated ? <div className="uploader-login"><div className="eyebrow">Private uploader</div><h2 className="section-title">Enter your<br/><em>gallery password.</em></h2><form onSubmit={signIn}><div className="field"><label htmlFor="uploader-password">Password</label><input id="uploader-password" type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="current-password" required/></div><button className="btn gold" type="submit" disabled={busy}>{busy ? 'Checking…' : 'Open Uploader ↗'}</button>{message && <p className="form-note" role="status">{message}</p>}</form></div> : <>
+    {!authenticated ? <div className="uploader-login"><div className="eyebrow">Private uploader</div><h2 className="section-title">Enter your<br/><em>gallery password.</em></h2><form onSubmit={signIn}><div className="field"><label htmlFor="uploader-password">Password</label><input id="uploader-password" type={showPassword ? 'text' : 'password'} value={password} onChange={event => setPassword(event.target.value)} autoComplete="current-password" required/></div><button className="gallery-signout" type="button" onClick={() => setShowPassword(current => !current)} aria-pressed={showPassword}>{showPassword ? 'Hide password' : 'Show password'}</button><div><button className="btn gold" type="submit" disabled={busy}>{busy ? 'Checking…' : 'Open Uploader ↗'}</button></div>{message && <p className="form-note" role="status">{message}</p>}</form></div> : <>
       <div className="uploader-heading"><div><div className="eyebrow">Gallery uploader</div><h2 className="section-title">Manage your<br/><em>photographs.</em></h2></div><div className="uploader-heading-actions"><Link href="/gallery" className="btn outline dark-outline">View Gallery ↗</Link><button type="button" className="gallery-signout" onClick={() => { void fetch('/api/gallery/admin', { method: 'DELETE' }); setAuthenticated(false); setPassword(''); setPhotos([]); setMessage(''); }}>Sign out</button></div></div>
       <form className="uploader-add" onSubmit={add}><h3>Add a photograph</h3><p>Select a JPG, PNG or WebP image up to 4 MB. Your photo will show in the public Gallery after saving.</p><div className="uploader-add-fields"><div className="field"><label htmlFor="new-gallery-image">Photograph *</label><input id="new-gallery-image" name="image" type="file" accept="image/jpeg,image/png,image/webp" required/></div><div className="field"><label htmlFor="new-gallery-caption">Caption</label><input id="new-gallery-caption" name="caption" maxLength={120} placeholder="e.g. Leadership workshop in Dubai"/></div></div><button className="btn gold" type="submit" disabled={busy}>{busy ? 'Uploading…' : 'Add to Gallery ↗'}</button>{message && <p className="form-note" role="status">{message}</p>}</form>
       <div className="uploader-list-heading"><h3>Saved photographs</h3><span>{photos.length} {photos.length === 1 ? 'photo' : 'photos'}</span></div>
